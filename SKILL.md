@@ -1,0 +1,45 @@
+---
+name: ae-handoff-sound
+description: Deliver every AI-made edit with an editable After Effects project builder and a sound cue sheet, so the editor can make small changes without regenerating the video and can do the sound design by hand instead of trusting AI audio. Use whenever an edit, reel or motion piece is finished and handed over.
+---
+
+# AE Project Handoff and Sound Design
+
+## The rule
+
+- No edit is finished when only a flattened video exists. Every AI-made edit ships with an editable After Effects project builder, its assets, and a sound cue sheet, so small changes never require regenerating the whole video.
+
+- A model usually cannot write a binary .aep directly. The honest equivalent is a project manifest plus a generated ExtendScript .jsx that rebuilds the project inside After Effects when run once. Say this plainly instead of pretending a video file is editable.
+
+## Build the editable project
+
+- Read [the AE project structure](references/ae-project-structure.md) before planning any edit that will be handed over.
+
+- Write a manifest first using [the manifest template](assets/manifest-template.json): composition size, frame rate, duration, shots with in and out frames, layers with type, text, position, scale, easing and asset paths, markers for beats and cues.
+
+- Generate the builder with `python3 scripts/manifest_to_ae.py <manifest.json> <output.jsx>` and deliver the .jsx beside the assets folder.
+
+- Keep every element on its own named layer. Text stays live text, never baked into an image. Animation stays keyframes and expressions, never pre-rendered, unless the effect truly cannot be rebuilt.
+
+- Separate what AI generated from what is hand-built. AI footage sits on its own layers so it can be swapped, trimmed or replaced without touching typography, timing or sound markers.
+
+- Version the handoff. Name files with date and version, and note what changed, so a fix never overwrites the last good project.
+
+## Sound design by hand
+
+- Read [sound design workflow](references/sound-design.md) before planning audio for any edit.
+
+- Treat AI-generated audio as a placeholder only. Mute it, keep it on a reference track if useful, and rebuild sound in stems the editor controls: voice, music, effects, ambience.
+
+- Deliver a cue sheet, not finished audio. Generate one with `python3 scripts/cue_sheet.py <manifest.json>` listing every cue with frame, time, type and sync point.
+
+- Sync sound to the same beat map as the picture. Whoosh on the move, click on the lock, thud on the landing, silence one beat before the reveal.
+
+- Mix to delivery loudness and state it: around -14 LUFS integrated for social platforms, true peak at or below -1 dB, voice always intelligible over music through ducking.
+
+## Handoff checklist
+
+- Flattened preview video for quick viewing.
+- Manifest JSON, generated .jsx builder, assets folder with footage, stills and fonts named.
+- Sound cue sheet with stems plan and loudness target.
+- One paragraph of notes: what is AI generated, what is hand-built, what to check first, and how to rebuild after a change.
