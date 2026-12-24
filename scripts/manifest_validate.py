@@ -33,9 +33,9 @@ def main() -> int:
     assets_dir = None
     if "--assets-dir" in sys.argv:
         assets_dir = sys.argv[sys.argv.index("--assets-dir") + 1]
-    if not args:
+    if not args or args[0] in ("-h", "--help"):
         print(__doc__)
-        return 2
+        return 0 if args else 2
     try:
         m = json.load(open(args[0]))
     except Exception as e:
@@ -107,6 +107,12 @@ def main() -> int:
             if isinstance(l_in, (int, float)) and isinstance(l_out, (int, float)):
                 if l_in < 0 or l_out > duration or l_in >= l_out:
                     err(f"{name}: frame range {l_in}-{l_out} outside 0-{duration} or empty")
+            source_in = layer.get("source_in_frame")
+            if source_in is not None:
+                if not isinstance(source_in, (int, float)) or isinstance(source_in, bool) or source_in < 0:
+                    err(f"{name}.source_in_frame: non-negative number required (source trim-in, in comp frames)")
+                elif ltype not in ("footage", "audio"):
+                    err(f"{name}.source_in_frame: only footage/audio layers have a source to trim")
             if layer.get("motion_blur") is not None and not isinstance(layer["motion_blur"], bool):
                 err(f"{name}.motion_blur: must be true or false")
             if layer.get("mute") is not None and not isinstance(layer["mute"], bool):
@@ -154,6 +160,16 @@ def main() -> int:
                 for field in ("start", "end", "offset"):
                     if sel.get(field) is not None and not (-100 <= sel[field] <= 100):
                         warn(f"{name}: selector {field}={sel[field]} outside -100..100")
+            direction = layer.get("direction")
+            if direction is not None and direction not in ("ltr", "rtl"):
+                err(f"{name}: direction {direction!r} must be ltr or rtl")
+            if ltype == "text" and direction == "rtl" and not layer.get("font"):
+                warn(f"{name}: RTL text without font defaults to Vazirmatn; install it or anchor/size may shift")
+            font_file = layer.get("font_file")
+            if font_file:
+                root = assets_dir or os.path.dirname(os.path.abspath(args[0]))
+                if not os.path.isfile(os.path.join(root, font_file)):
+                    err(f"{name}: font_file not found: {font_file} (missing font shifts anchor/size)")
             align = layer.get("align")
             if align is not None and align not in ("left", "center", "right"):
                 err(f"{name}: align {align!r} must be left, center or right")

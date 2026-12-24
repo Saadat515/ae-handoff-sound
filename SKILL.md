@@ -13,6 +13,8 @@ description: Deliver every AI-made edit with an editable After Effects project b
 
 ## Build the editable project
 
+- Scripts live beside this file in `scripts/` and resolve relative to the skill folder; run them from there (or by their full path). Asset paths in the manifest resolve relative to the generated .jsx file, so keep the .jsx beside the assets folder.
+
 - Read [the AE project structure](references/ae-project-structure.md) before planning any edit that will be handed over.
 
 - The base composition is always the delivery size, never the footage size. For Instagram Reels that is 1080x1920 (9:16 HD); 4:5 is 1080x1350, square 1080x1080, landscape 1920x1080. Never build the comp at 2K or 4K just because the source footage is large — 4K footage gets scaled down to fit the HD comp (footage layers fit-cover by default), which keeps text sizes, positions and render times predictable. A larger comp only when the editor explicitly asks, recorded as `comp.allow_large: true`.
@@ -28,6 +30,8 @@ description: Deliver every AI-made edit with an editable After Effects project b
 - Separate what AI generated from what is hand-built. AI footage sits on its own layers so it can be swapped, trimmed or replaced without touching typography, timing or sound markers.
 
 - Version the handoff. Name files with date and version, and note what changed, so a fix never overwrites the last good project.
+
+- Persian/Arabic text: set `direction: "rtl"` on the text layer (auto-detected from the text if omitted); the builder sets right-to-left paragraph direction and defaults the font to Vazirmatn. Declare `font_file` when shipping a font so the validator checks it exists; a missing font shifts anchor and size.
 
 ## Sound design by hand
 

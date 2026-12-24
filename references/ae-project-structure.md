@@ -55,6 +55,12 @@ otherwise; set it explicitly to override).
   project. Position keyframes use the same aligned point.
 - Footage/image/audio: `asset` relative path. Missing assets become a
   magenta `MISSING_<name>` placeholder and are reported by the self-check.
+- Source trim: footage/audio layers accept `source_in_frame` (in comp
+  frames, default 0): the source frame shown at the layer's `in_frame`.
+  The builder shifts `layer.startTime` back by `source_in_frame / fps`
+  while `inPoint`/`outPoint` stay on the timeline, so a clip cut from
+  the middle of a file does not silently restart at frame 0. Set it
+  whenever the edit uses part of a longer source file.
 - Audio control: `mute: true` (or `audio_enabled: false`) sets
   `layer.audioEnabled = false`; `audio_levels_db` sets Audio Levels.
   AI footage audio is muted by default in templates; sound is rebuilt

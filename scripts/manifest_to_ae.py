@@ -30,6 +30,7 @@ def hex_rgb(value):
 
 HELPERS = r"""
 var __errors = [];
+var __base = (new File($.fileName)).parent; // assets resolve beside this JSX, not the AE working folder
 var __built = 0;
 function __setProp(obj, names, value) {
   for (var i = 0; i < names.length; i++) {
@@ -98,8 +99,10 @@ def layer_js(layer, shot, comp, fps):
         L.append(f"var layer = comp.layers.addText({js(layer.get('text', ''))});")
         L.append("var doc = layer.property('Source Text').value;")
         L.append(f"doc.fontSize = {layer.get('size', 48)};")
-        if layer.get("font"):
-            L.append(f"try {{ doc.font = {js(layer['font'])}; }} catch (e) {{ __errors.push({js(name + ': font not found: ' + str(layer['font']))}); }}")
+        direction = layer.get("direction") or ("rtl" if any("\u0600" <= c <= "\u06ff" for c in layer.get("text", "")) else "ltr")
+        font = layer.get("font") or ("Vazirmatn" if direction == "rtl" else None)
+        if font:
+            L.append(f"try {{ doc.font = {js(font)}; }} catch (e) {{ __errors.push({js(name + ': font not found: ' + str(font) + ' (anchor/size may shift until installed)')}); }}")
         if layer.get("color"):
             L.append(f"doc.fillColor = {js(hex_rgb(layer['color']))};")
         if layer.get("tracking") is not None:
@@ -110,6 +113,8 @@ def layer_js(layer, shot, comp, fps):
         justification = {"left": "LEFT_JUSTIFY", "center": "CENTER_JUSTIFY",
                          "right": "RIGHT_JUSTIFY"}.get(align, "CENTER_JUSTIFY")
         L.append(f"doc.justification = ParagraphJustification.{justification};")
+        if direction == "rtl":
+            L.append("try { doc.direction = ParagraphDirection.RIGHT_TO_LEFT; } catch (e) { __errors.push('RTL direction unsupported in this AE text engine'); }")
         L.append("layer.property('Source Text').setValue(doc);")
         # Anchor the text by its real bounds so position means the aligned
         # point (center by default), not the baseline origin AE defaults to.
@@ -122,7 +127,7 @@ def layer_js(layer, shot, comp, fps):
             L.append("layer.property('Anchor Point').setValue([__rect.left + __rect.width / 2, __rect.top + __rect.height / 2]);")
     elif t in ("footage", "image", "audio"):
         asset = layer["asset"]
-        L.append(f"var __file = new File(Folder.current.absoluteURI + '/' + {js(asset)});")
+        L.append(f"var __file = new File(__base.absoluteURI + '/' + {js(asset)});")
         L.append("var layer;")
         L.append("if (__file.exists) {")
         L.append("  var item = proj.importFile(new ImportOptions(__file));")
@@ -165,7 +170,14 @@ def layer_js(layer, shot, comp, fps):
         L.append(f"var layer = comp.layers.addSolid({js(color)}, {js(name)}, {comp['width']}, {comp['height']}, 1);")
 
     L.append(f"layer.name = {js(name)};")
-    L.append(f"layer.startTime = {start}; layer.inPoint = {start}; layer.outPoint = {end};")
+    # source_in_frame trims into the source file: shifting startTime back
+    # by that offset makes the source frame shown at inPoint be
+    # source_in_frame, not frame 0 of the file. Without this, footage
+    # always starts at the beginning of the file (silent wrong trim).
+    source_in = layer.get("source_in_frame", 0) or 0
+    layer_start = start - source_in / fps
+    note = f" // source_in_frame={source_in}" if source_in else ""
+    L.append(f"layer.startTime = {layer_start}; layer.inPoint = {start}; layer.outPoint = {end};{note}")
 
     # Motion blur: explicit flag wins; default on for moving layers.
     moving = bool(layer.get("keyframes") or layer.get("animation")
@@ -325,10 +337,20 @@ def layer_js(layer, shot, comp, fps):
 
 
 def main() -> int:
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        return 0
     if len(sys.argv) < 3:
         print(__doc__)
         return 2
-    manifest = json.load(open(sys.argv[1]))
+    try:
+        manifest = json.load(open(sys.argv[1]))
+    except FileNotFoundError:
+        print(f"error: manifest not found: {sys.argv[1]}")
+        return 2
+    except json.JSONDecodeError as e:
+        print(f"error: manifest is not valid JSON: {e}")
+        return 2
     comp = manifest["comp"]
     fps = comp["fps"]
     lines = [

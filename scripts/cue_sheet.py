@@ -11,7 +11,7 @@ from collections import defaultdict
 
 
 def main() -> int:
-    if len(sys.argv) < 2:
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
         print(__doc__)
         return 2
     manifest = json.load(open(sys.argv[1]))
