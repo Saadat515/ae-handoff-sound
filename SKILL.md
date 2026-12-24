@@ -33,6 +33,10 @@ description: Deliver every AI-made edit with an editable After Effects project b
 
 - Persian/Arabic text: set `direction: "rtl"` on the text layer (auto-detected from the text if omitted); the builder sets right-to-left paragraph direction and defaults the font to Vazirmatn. Declare `font_file` when shipping a font so the validator checks it exists; a missing font shifts anchor and size.
 
+- Long text wraps automatically to the comp width (breaks at spaces only, never at ZWNJ, so Persian compounds stay joined; set `wrap: false` or `max_width` on the layer to override). The width estimate is approximate, not real font metrics, so check the first in-AE build visually. The anchor is taken from the real multi-line bounds.
+
+- Font preflight: the generated builder checks every font the manifest needs (installed fonts where AE exposes them, plus `font_file` paths beside the .jsx) and stops before creating the comp if any is missing, listing them all at once, instead of laying text out with a substitute font.
+
 ## Sound design by hand
 
 - Read [sound design workflow](references/sound-design.md) before planning audio for any edit.

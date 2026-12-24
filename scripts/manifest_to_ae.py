@@ -21,6 +21,31 @@ def js(value) -> str:
     return json.dumps(value)
 
 
+def wrap_text(text, size, comp_width, max_width=None):
+    """Wrap long text to fit the comp width (approximate glyph widths).
+
+    Breaks only at spaces: ZWNJ (U+200C) is never a break point, so Persian
+    compound words stay joined. Existing newlines are respected. Width is
+    estimated (~0.5em average glyph), not real font metrics, so the first
+    in-AE build still needs a visual check.
+    """
+    limit = max_width or comp_width * 0.86
+    out_lines = []
+    for para in str(text).split("\n"):
+        words = para.split(" ")
+        line = ""
+        for word in words:
+            trial = (line + " " + word).strip()
+            width = sum(0.30 if c == " " else 0.50 for c in trial) * size
+            if line and width > limit:
+                out_lines.append(line)
+                line = word
+            else:
+                line = trial
+        out_lines.append(line)
+    return "\n".join(out_lines)
+
+
 def hex_rgb(value):
     value = str(value).lstrip("#")
     if len(value) == 3:
@@ -96,7 +121,11 @@ def layer_js(layer, shot, comp, fps):
     t = layer["type"]
 
     if t == "text":
-        L.append(f"var layer = comp.layers.addText({js(layer.get('text', ''))});")
+        raw_text = layer.get('text', '')
+        if layer.get('wrap', True):
+            raw_text = wrap_text(raw_text, layer.get('size', 48), comp['width'],
+                                 layer.get('max_width'))
+        L.append(f"var layer = comp.layers.addText({js(raw_text)});")
         L.append("var doc = layer.property('Source Text').value;")
         L.append(f"doc.fontSize = {layer.get('size', 48)};")
         direction = layer.get("direction") or ("rtl" if any("\u0600" <= c <= "\u06ff" for c in layer.get("text", "")) else "ltr")
@@ -301,7 +330,8 @@ def layer_js(layer, shot, comp, fps):
     # Typewriter reveal via editable Source Text expression.
     typing = layer.get("typing")
     if typing and t == "text":
-        text = layer.get("text", "")
+        text = wrap_text(layer.get("text", ""), layer.get("size", 48),
+                         comp["width"], layer.get("max_width")) if layer.get("wrap", True) else layer.get("text", "")
         if typing.get("duration_frames"):
             cps = max(1.0, len(text) / (typing["duration_frames"] / fps))
         else:
@@ -353,11 +383,55 @@ def main() -> int:
         return 2
     comp = manifest["comp"]
     fps = comp["fps"]
+    # Font preflight: collect every font the manifest needs so the builder
+    # can stop before creating anything if one is missing, instead of
+    # laying text out with a substitute font (wrong anchor/size).
+    fonts_needed, font_files = [], []
+    for shot in manifest.get("shots", []):
+        for layer in shot.get("layers", []):
+            if layer.get("type") != "text":
+                continue
+            direction = layer.get("direction") or (
+                "rtl" if any("\u0600" <= c <= "\u06ff" for c in layer.get("text", "")) else "ltr")
+            font = layer.get("font") or ("Vazirmatn" if direction == "rtl" else None)
+            if font and font not in fonts_needed:
+                fonts_needed.append(font)
+            if layer.get("font_file") and layer["font_file"] not in font_files:
+                font_files.append(layer["font_file"])
     lines = [
         "// Generated AE project builder. Run once inside After Effects.",
-        "app.beginUndoGroup('Build editable project');",
         "var proj = app.project;",
         HELPERS,
+        "// Font preflight: stop before building if a needed font is missing.",
+        f"var __fontsNeeded = {js(fonts_needed)};",
+        f"var __fontFiles = {js(font_files)};",
+        "var __missingFonts = [];",
+        "for (var __fi = 0; __fi < __fontFiles.length; __fi++) {",
+        "  if (!(new File(__base.absoluteURI + '/' + __fontFiles[__fi])).exists)",
+        "    __missingFonts.push('font file not found beside JSX: ' + __fontFiles[__fi]);",
+        "}",
+        "try {",
+        "  if (app.fonts && app.fonts.allFonts) {",
+        "    var __installed = {};",
+        "    var __all = app.fonts.allFonts;",
+        "    for (var __ai = 0; __ai < __all.length; __ai++) {",
+        "      var __f = __all[__ai];",
+        "      if (__f.familyName) __installed[__f.familyName.toLowerCase()] = true;",
+        "      if (__f.postScriptName) __installed[__f.postScriptName.toLowerCase()] = true;",
+        "      if (__f.fullName) __installed[__f.fullName.toLowerCase()] = true;",
+        "    }",
+        "    for (var __ni = 0; __ni < __fontsNeeded.length; __ni++) {",
+        "      if (!__installed[__fontsNeeded[__ni].toLowerCase()])",
+        "        __missingFonts.push('font not installed: ' + __fontsNeeded[__ni]);",
+        "    }",
+        "  }",
+        "} catch (e) {} // older AE without app.fonts: font_file check above still runs",
+        "if (__missingFonts.length) {",
+        "  alert('AE handoff stopped before building. Missing fonts:\n\n' + __missingFonts.join('\n')",
+        "        + '\n\nInstall them (or fix font_file paths) and run the builder again.');",
+        "  throw new Error('Missing fonts: ' + __missingFonts.join('; '));",
+        "}",
+        "app.beginUndoGroup('Build editable project');",
         f"var comp = proj.items.addComp({js(manifest.get('project', 'edit'))}, "
         f"{comp['width']}, {comp['height']}, 1, {comp['duration_frames'] / fps}, {fps});",
         # Comp motion blur on by default; manifest can override.

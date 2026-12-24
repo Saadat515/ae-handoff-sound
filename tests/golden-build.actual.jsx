@@ -1,5 +1,4 @@
 // Generated AE project builder. Run once inside After Effects.
-app.beginUndoGroup('Build editable project');
 var proj = app.project;
 
 var __errors = [];
@@ -21,6 +20,41 @@ function __keyframe(prop, time, value, inInfluence, inSpeed, outInfluence, outSp
   } catch (e) {}
 }
 
+// Font preflight: stop before building if a needed font is missing.
+var __fontsNeeded = ["Fraunces", "Inter"];
+var __fontFiles = [];
+var __missingFonts = [];
+for (var __fi = 0; __fi < __fontFiles.length; __fi++) {
+  if (!(new File(__base.absoluteURI + '/' + __fontFiles[__fi])).exists)
+    __missingFonts.push('font file not found beside JSX: ' + __fontFiles[__fi]);
+}
+try {
+  if (app.fonts && app.fonts.allFonts) {
+    var __installed = {};
+    var __all = app.fonts.allFonts;
+    for (var __ai = 0; __ai < __all.length; __ai++) {
+      var __f = __all[__ai];
+      if (__f.familyName) __installed[__f.familyName.toLowerCase()] = true;
+      if (__f.postScriptName) __installed[__f.postScriptName.toLowerCase()] = true;
+      if (__f.fullName) __installed[__f.fullName.toLowerCase()] = true;
+    }
+    for (var __ni = 0; __ni < __fontsNeeded.length; __ni++) {
+      if (!__installed[__fontsNeeded[__ni].toLowerCase()])
+        __missingFonts.push('font not installed: ' + __fontsNeeded[__ni]);
+    }
+  }
+} catch (e) {} // older AE without app.fonts: font_file check above still runs
+if (__missingFonts.length) {
+  alert('AE handoff stopped before building. Missing fonts:
+
+' + __missingFonts.join('
+')
+        + '
+
+Install them (or fix font_file paths) and run the builder again.');
+  throw new Error('Missing fonts: ' + __missingFonts.join('; '));
+}
+app.beginUndoGroup('Build editable project');
 var comp = proj.items.addComp("bloom-reel", 1080, 1350, 1, 10.0, 30);
 comp.motionBlur = true;
 try { comp.shutterAngle = 180; } catch (e) {}
@@ -93,7 +127,7 @@ try {
 __built++;
 } catch (e) { __errors.push("SHP_pill: " + e.toString()); }
 try { // TXT_hook
-var layer = comp.layers.addText("She doesn't love flowers because they're pretty.");
+var layer = comp.layers.addText("She doesn't love flowers\nbecause they're pretty.");
 var doc = layer.property('Source Text').value;
 doc.fontSize = 64;
 try { doc.font = "Fraunces"; } catch (e) { __errors.push("TXT_hook: font not found: Fraunces (anchor/size may shift until installed)"); }
@@ -188,7 +222,7 @@ __keyframe(layer.property('Opacity'), 5.4, 100, 50, 0, 50, 0);
 __built++;
 } catch (e) { __errors.push("VID_hands: " + e.toString()); }
 try { // TXT_hands
-var layer = comp.layers.addText("A bouquet was a letter you could hold.");
+var layer = comp.layers.addText("A bouquet was a letter you could\nhold.");
 var doc = layer.property('Source Text').value;
 doc.fontSize = 56;
 try { doc.font = "Fraunces"; } catch (e) { __errors.push("TXT_hands: font not found: Fraunces (anchor/size may shift until installed)"); }
