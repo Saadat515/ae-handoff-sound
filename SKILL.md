@@ -15,7 +15,9 @@ description: Deliver every AI-made edit with an editable After Effects project b
 
 - Read [the AE project structure](references/ae-project-structure.md) before planning any edit that will be handed over.
 
-- Write a manifest first using [the manifest template](assets/manifest-template.json): composition size, frame rate, duration, shots with in and out frames, layers with type, text, position, scale, easing and asset paths, markers for beats and cues.
+- Write a manifest first using [the manifest template](assets/manifest-template.json): composition size, frame rate, duration, shots with in and out frames, layers with type, text, position, scale, easing and asset paths, markers for beats and cues. The schema covers live text (font/size/color), shape layers (rounded rect, fill, radius), masks, effects by match name with parameters, text animators with range selectors, typewriter reveal, per-layer audio mute, cross-dissolve/wipe transitions, motion blur (comp on by default; per layer default on for moving layers), and keyframes on position/scale/opacity/rotation with incoming/outgoing easing influence and speed — including the editor's soft entrance preset `soft-entrance-15-85` (outgoing 15% speed 0, incoming 85% speed 0).
+
+- Validate the manifest before generating: `python3 scripts/manifest_validate.py <manifest.json>`. It catches bad frame ranges, unknown layer types/effects and malformed fields. The generated .jsx also self-checks inside AE and alerts listing any layer or asset that failed to build. There is no automated in-AE test here: the editor still runs the builder once in After Effects and confirms — state that in the handoff notes.
 
 - Generate the builder with `python3 scripts/manifest_to_ae.py <manifest.json> <output.jsx>` and deliver the .jsx beside the assets folder.
 
@@ -40,6 +42,6 @@ description: Deliver every AI-made edit with an editable After Effects project b
 ## Handoff checklist
 
 - Flattened preview video for quick viewing.
-- Manifest JSON, generated .jsx builder, assets folder with footage, stills and fonts named.
+- Manifest JSON (validated), generated .jsx builder, assets folder with footage, stills and fonts named.
 - Sound cue sheet with stems plan and loudness target.
 - One paragraph of notes: what is AI generated, what is hand-built, what to check first, and how to rebuild after a change.
