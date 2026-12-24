@@ -106,7 +106,20 @@ def layer_js(layer, shot, comp, fps):
             L.append(f"doc.tracking = {layer['tracking']};")
         if layer.get("leading") is not None:
             L.append(f"doc.leading = {layer['leading']};")
+        align = layer.get("align", "center")
+        justification = {"left": "LEFT_JUSTIFY", "center": "CENTER_JUSTIFY",
+                         "right": "RIGHT_JUSTIFY"}.get(align, "CENTER_JUSTIFY")
+        L.append(f"doc.justification = ParagraphJustification.{justification};")
         L.append("layer.property('Source Text').setValue(doc);")
+        # Anchor the text by its real bounds so position means the aligned
+        # point (center by default), not the baseline origin AE defaults to.
+        L.append("var __rect = layer.sourceRectAtTime(0, false);")
+        if align == "left":
+            L.append("layer.property('Anchor Point').setValue([__rect.left, __rect.top + __rect.height / 2]);")
+        elif align == "right":
+            L.append("layer.property('Anchor Point').setValue([__rect.left + __rect.width, __rect.top + __rect.height / 2]);")
+        else:
+            L.append("layer.property('Anchor Point').setValue([__rect.left + __rect.width / 2, __rect.top + __rect.height / 2]);")
     elif t in ("footage", "image", "audio"):
         asset = layer["asset"]
         L.append(f"var __file = new File(Folder.current.absoluteURI + '/' + {js(asset)});")
@@ -170,6 +183,16 @@ def layer_js(layer, shot, comp, fps):
 
     if layer.get("position"):
         L.append(f"layer.property('Position').setValue({js(layer['position'])});")
+    elif t in ("footage", "image"):
+        L.append(f"layer.property('Position').setValue([{comp['width'] / 2}, {comp['height'] / 2}]);")
+    # Footage fits the delivery comp (cover by default): 4K source scales
+    # down into the 1080x1920 base instead of inflating the comp.
+    fit = layer.get("fit", "cover" if t in ("footage", "image") else None)
+    if fit in ("cover", "contain") and layer.get("scale") is None:
+        fn = "Math.max" if fit == "cover" else "Math.min"
+        L.append("try { var __s = %s(%s / layer.source.width, %s / layer.source.height) * 100; "
+                 "layer.property('Scale').setValue([__s, __s]); } catch (e) {}"
+                 % (fn, comp["width"], comp["height"]))
     if layer.get("scale") is not None:
         s = layer["scale"]
         L.append(f"layer.property('Scale').setValue({js(s if isinstance(s, list) else [s, s])});")

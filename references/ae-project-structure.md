@@ -30,6 +30,12 @@ types and effect match names, and the field shapes below.
 `comp`: `width`, `height`, `fps`, `duration_frames`, plus `motion_blur`
 (default true), `shutter_angle` (default 180), `motion_blur_samples`
 (default 16). The builder enables comp motion blur and sets shutter/samples.
+The base comp is the delivery size — Reels 1080x1920, 4:5 1080x1350,
+square 1080x1080, landscape 1920x1080 — never 2K/4K because the footage
+is large. The validator rejects a comp over 1920 on the long edge unless
+`comp.allow_large: true` (only when the editor explicitly asked). Footage
+and image layers fit the comp by default (`fit: cover`, or `contain`);
+an explicit `scale` overrides the fit.
 
 ### Layers
 Common fields: `name`, `type` (`text`, `footage`, `image`, `audio`,
@@ -39,8 +45,14 @@ Common fields: `name`, `type` (`text`, `footage`, `image`, `audio`,
 moving layers — layers with keyframes, typing or a transition — false
 otherwise; set it explicitly to override).
 
-- Text: `text`, `font`, `size`, `color` (hex), `tracking`, `leading`.
-  The builder creates a live text layer with these applied.
+- Text: `text`, `font`, `size`, `color` (hex), `tracking`, `leading`,
+  `align: left|center|right` (default center). The builder creates a
+  live text layer, sets paragraph justification from `align`, and anchors
+  the layer by its real text bounds (`sourceRectAtTime`) so `position`
+  means the aligned point — for center align, the center of the text —
+  not the baseline origin After Effects defaults to. Without this, text
+  that looked centered in the rendered video lands scattered in the
+  project. Position keyframes use the same aligned point.
 - Footage/image/audio: `asset` relative path. Missing assets become a
   magenta `MISSING_<name>` placeholder and are reported by the self-check.
 - Audio control: `mute: true` (or `audio_enabled: false`) sets

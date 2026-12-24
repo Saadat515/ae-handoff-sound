@@ -57,6 +57,14 @@ def main() -> int:
     for field in ("width", "height", "fps", "duration_frames"):
         if not isinstance(comp.get(field), (int, float)) or comp[field] <= 0:
             err(f"comp.{field}: required positive number")
+    # Base comp is delivery size (Reels 1080x1920), never 2K/4K footage size.
+    cw, ch = comp.get("width"), comp.get("height")
+    if isinstance(cw, (int, float)) and isinstance(ch, (int, float)):
+        if max(cw, ch) > 1920 and not comp.get("allow_large"):
+            err(f"comp {cw}x{ch}: base comp must be delivery size (Reels 1080x1920), "
+                "not 2K/4K; scale footage down, or set comp.allow_large if the editor asked")
+        elif abs(cw / ch - 9 / 16) < 0.01 and (cw, ch) != (1080, 1920):
+            warn(f"comp {cw}x{ch}: 9:16 delivery base is 1080x1920")
     duration = comp.get("duration_frames", 0)
     if comp.get("motion_blur") is not None and not isinstance(comp["motion_blur"], bool):
         err("comp.motion_blur: must be true or false")
@@ -146,6 +154,9 @@ def main() -> int:
                 for field in ("start", "end", "offset"):
                     if sel.get(field) is not None and not (-100 <= sel[field] <= 100):
                         warn(f"{name}: selector {field}={sel[field]} outside -100..100")
+            align = layer.get("align")
+            if align is not None and align not in ("left", "center", "right"):
+                err(f"{name}: align {align!r} must be left, center or right")
             typing = layer.get("typing")
             if typing is not None:
                 if ltype != "text":
