@@ -45,13 +45,8 @@ try {
   }
 } catch (e) {} // older AE without app.fonts: font_file check above still runs
 if (__missingFonts.length) {
-  alert('AE handoff stopped before building. Missing fonts:
-
-' + __missingFonts.join('
-')
-        + '
-
-Install them (or fix font_file paths) and run the builder again.');
+  alert('AE handoff stopped before building. Missing fonts:\n\n' + __missingFonts.join('\n')
+        + '\n\nInstall them (or fix font_file paths) and run the builder again.');
   throw new Error('Missing fonts: ' + __missingFonts.join('; '));
 }
 app.beginUndoGroup('Build editable project');
